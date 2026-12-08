@@ -1,6 +1,6 @@
 // Guarda la app en el móvil para que funcione sin cobertura.
-const VERSION = 'fichaje-v1';
-const ARCHIVOS = ['./', './index.html', './html5-qrcode.min.js', './manifest.json', './icono-192.png', './icono-512.png'];
+const VERSION = 'fichaje-v2';
+const ARCHIVOS = ['./', './index.html', './html5-qrcode.min.js', './manifest.json', './icono-192.png', './icono-512.png', './escudo.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(ARCHIVOS)).then(() => self.skipWaiting()));
