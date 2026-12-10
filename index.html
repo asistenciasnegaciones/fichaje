@@ -107,7 +107,7 @@
     </div>
 
     <div class="tarjeta">
-      <h2>Últimos fichajes</h2>
+      <h2>Fichajes de hoy</h2>
       <ul id="ultimos"></ul>
     </div>
 
@@ -208,7 +208,9 @@ function pintarPersona() {
 function fichar(id, manual) {
   if (!persona()) { mostrar('error', 'Falta tu nombre', '', 'Escribe arriba quién ficha con este móvil y pulsa Guardar.'); pitido('mal'); return; }
   const grupo = $('grupo').value;
+  if (!ensayosDeHoy().length) { mostrar('error', 'NO FICHADO', 'Hoy no hay ensayo', 'Añádelo en Configuración y pulsa «Actualizar lista».'); pitido('mal'); return; }
   if (!grupo) { mostrar('error', 'Elige el ensayo', 'Selecciona arriba el grupo antes de fichar', ''); pitido('mal'); return; }
+  if (!ensayosDeHoy().some(e => e.g === grupo)) { mostrar('error', 'NO FICHADO', 'Hoy no hay ensayo de ' + grupo, ''); pitido('mal'); pintarGrupos(); return; }
   id = String(parseInt(id, 10));
   const hoy = hoyISO(), claveDia = 'fich_' + hoy, fichados = L.get(claveDia, {});
   const clave = grupo + '|' + id, cof = buscarCofrade(id);
@@ -224,7 +226,7 @@ function fichar(id, manual) {
   const ahora = Date.now(), f = {u: uid(), id: id, t: ahora, g: grupo, p: persona()};
   const cola = L.get('cola', []); cola.push(f); L.set('cola', cola);
   fichados[clave] = ahora; L.set(claveDia, fichados);
-  const ult = L.get('ultimos', []); ult.unshift({u: f.u, n: nombre, id: id, t: ahora, g: grupo}); L.set('ultimos', ult.slice(0, 30));
+  const ult = L.get('ultimos', []); ult.unshift({u: f.u, n: nombre, id: id, t: ahora, g: grupo}); L.set('ultimos', ult.slice(0, 200));
   limpiarDiasViejos();
   mostrar('ok', nombre, 'Nº ' + id, manual ? 'Fichado a mano ✔' : 'Fichado ✔'); pitido('ok');
   pintarContador(); pintarUltimos(); pintarPendientes();
@@ -293,16 +295,25 @@ function mostrar(clase, nombre, num, aviso) {
   temporizador = setTimeout(() => { r.style.display = 'none'; }, clase === 'ok' ? 3500 : 6000);
 }
 
+function ensayosDeHoy() {
+  const d = L.get('datos', null), hoy = hoyISO();
+  return d ? d.ensayos.filter(e => e.f === hoy) : [];
+}
 function pintarGrupos() {
-  const d = L.get('datos', null), sel = $('grupo'), previo = sessionStorage.getItem('grupo') || '';
-  const grupos = (d && d.grupos) || GRUPOS_DEF, hoy = hoyISO();
-  const deHoy = d ? d.ensayos.filter(e => e.f === hoy) : [];
-  sel.innerHTML = '<option value="">— Elige el ensayo —</option>' + grupos.map(g => '<option>' + g + '</option>').join('');
-  if (previo && grupos.indexOf(previo) >= 0) sel.value = previo;
-  else if (deHoy.length === 1) sel.value = deHoy[0].g;
-  $('info-hoy').textContent = deHoy.length
-    ? 'Hoy hay ensayo de: ' + deHoy.map(e => e.g + ' (' + e.t + (e.d ? ', cuenta doble' : '') + ')').join(' y ')
-    : 'Hoy no hay ningún ensayo programado en la hoja.';
+  // Solo se puede elegir un grupo que tenga ensayo HOY en la hoja Configuración
+  const sel = $('grupo'), previo = sessionStorage.getItem('grupo') || '';
+  const deHoy = ensayosDeHoy(), grupos = [...new Set(deHoy.map(e => e.g))];
+  if (!grupos.length) {
+    sel.innerHTML = '<option value="">— Hoy no hay ensayo —</option>';
+    sel.disabled = true;
+    $('info-hoy').textContent = 'Hoy no hay ningún ensayo programado en la hoja, así que no se puede fichar. Si debería haberlo, añádelo en Configuración y pulsa «Actualizar lista».';
+  } else {
+    sel.disabled = false;
+    sel.innerHTML = (grupos.length > 1 ? '<option value="">— Elige el ensayo —</option>' : '') + grupos.map(g => '<option>' + g + '</option>').join('');
+    if (previo && grupos.indexOf(previo) >= 0) sel.value = previo;
+    else if (grupos.length === 1) sel.value = grupos[0];
+    $('info-hoy').textContent = 'Hoy hay ensayo de: ' + deHoy.map(e => e.g + ' (' + e.t + (e.d ? ', cuenta doble' : '') + ')').join(' y ');
+  }
   pintarContador();
 }
 function pintarContador() {
@@ -311,10 +322,13 @@ function pintarContador() {
 }
 function pintarPendientes() { $('num-pendientes').textContent = L.get('cola', []).length; }
 function pintarUltimos() {
-  const ul = $('ultimos'), ult = L.get('ultimos', []);
+  // Solo los fichajes de HOY: los de días anteriores se borran solos del móvil (en la hoja no se toca nada)
+  const hoy = hoyISO(), ult = L.get('ultimos', []).filter(f => hoyISO(new Date(f.t)) === hoy);
+  L.set('ultimos', ult);
+  const ul = $('ultimos');
   ul.innerHTML = '';
-  if (!ult.length) { ul.innerHTML = '<li><span>Todavía no hay fichajes</span><span></span></li>'; return; }
-  ult.slice(0, 10).forEach(f => {
+  if (!ult.length) { ul.innerHTML = '<li><span>Hoy todavía no hay fichajes</span><span></span></li>'; return; }
+  ult.forEach(f => {
     const li = document.createElement('li'); if (f.nube) li.className = 'nube';
     const a = document.createElement('span'); a.textContent = f.n;
     const b = document.createElement('span'); b.textContent = horaTxt(f.t) + ' · ' + f.g.replace('Exaltación ', 'Exalt. ');
@@ -361,6 +375,7 @@ $('btn-persona').onclick = () => {
 $('btn-camara').onclick = async () => {
   if (leyendo) { await apagarCamara(); return; }
   if (!persona()) { mostrar('error', 'Falta tu nombre', '', 'Escribe arriba quién ficha con este móvil y pulsa Guardar.'); return; }
+  if (!ensayosDeHoy().length) { mostrar('error', 'Hoy no hay ensayo', '', 'No se puede fichar un día sin ensayo en la hoja.'); return; }
   if (!$('grupo').value) { mostrar('error', 'Elige el ensayo', 'Selecciona el grupo antes de fichar', ''); return; }
   $('btn-camara').textContent = '⏹ Parar la cámara'; $('btn-camara').classList.add('parar');
   await encenderCamara('lector', alLeerFichaje);
@@ -384,7 +399,7 @@ $('btn-reset').onclick = () => {
 
 window.addEventListener('online', () => { pintarRed(); enviarPendientes(); descargarDatos(false); });
 window.addEventListener('offline', pintarRed);
-document.addEventListener('visibilitychange', () => { if (document.hidden && leyendo) apagarCamara(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && leyendo) apagarCamara(); if (!document.hidden && cfg()) { pintarGrupos(); pintarUltimos(); } });
 
 function iniciarPrincipal() {
   irA('principal'); pintarPersona(); pintarGrupos(); pintarPendientes(); pintarUltimos(); pintarRed(); pintarPie();
