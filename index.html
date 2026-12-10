@@ -33,7 +33,7 @@
   #info-hoy{font-size:14px;color:var(--gris);margin-top:8px}
   #lector{width:100%;border-radius:12px;overflow:hidden;background:#000;display:none;margin-top:10px}
   #resultado{display:none;border-radius:14px;padding:18px 14px;text-align:center;color:#fff;margin-bottom:12px;transition:background .2s}
-  #resultado .nombre{font-size:26px;font-weight:800;line-height:1.2}
+  #resultado .nombre{font-size:24px;font-weight:800;line-height:1.2}
   #resultado .num{font-size:16px;opacity:.9;margin-top:4px}
   #resultado .aviso{font-size:15px;margin-top:8px;font-weight:600}
   .ok{background:var(--verde)} .ya{background:var(--amarillo);color:#222!important} .alerta{background:var(--naranja)} .error{background:var(--rojo)}
@@ -200,16 +200,16 @@ function fichar(id, manual) {
     mostrar('ya', nombre, 'Nº ' + id, 'Ya había fichado hoy a las ' + horaTxt(fichados[clave]));
     pitido('ya'); return;
   }
+  // Solo se ficha a quien está en la lista, activo y apuntado en ese grupo. Si no, NO se guarda (así no descuadra la hoja).
+  if (!cof) { mostrar('error', 'Nº ' + id + ' · NO FICHADO', 'No está en la lista de cofrades', 'Si es nuevo, dalo de alta en la hoja Cofrades y pulsa «Actualizar lista».'); pitido('mal'); return; }
+  if (!cof.a) { mostrar('error', nombre + ' · NO FICHADO', 'Nº ' + id, 'Está de BAJA en la hoja Cofrades.'); pitido('mal'); return; }
+  if (cof.g && cof.g.indexOf(grupo) < 0) { mostrar('error', nombre + ' · NO FICHADO', 'Nº ' + id, 'No está apuntado en ' + grupo + '. Si debe estarlo, márcalo en la hoja Cofrades y pulsa «Actualizar lista».'); pitido('mal'); return; }
   const ahora = Date.now(), f = {u: uid(), id: id, t: ahora, g: grupo};
   const cola = L.get('cola', []); cola.push(f); L.set('cola', cola);
   fichados[clave] = ahora; L.set(claveDia, fichados);
   const ult = L.get('ultimos', []); ult.unshift({u: f.u, n: nombre, id: id, t: ahora, g: grupo}); L.set('ultimos', ult.slice(0, 30));
   limpiarDiasViejos();
-
-  if (!cof) { mostrar('alerta', 'Nº ' + id, 'No está en la lista de cofrades', 'Se ha guardado igualmente. Revisa la hoja Cofrades.'); pitido('mal'); }
-  else if (!cof.a) { mostrar('alerta', nombre, 'Nº ' + id, 'Está de BAJA. Se ha guardado igualmente.'); pitido('mal'); }
-  else if (cof.g && cof.g.indexOf(grupo) < 0) { mostrar('alerta', nombre, 'Nº ' + id, 'No está apuntado en ' + grupo + '. Se ha guardado igualmente.'); pitido('ok'); }
-  else { mostrar('ok', nombre, 'Nº ' + id, manual ? 'Fichado a mano ✔' : 'Fichado ✔'); pitido('ok'); }
+  mostrar('ok', nombre, 'Nº ' + id, manual ? 'Fichado a mano ✔' : 'Fichado ✔'); pitido('ok');
   pintarContador(); pintarUltimos(); pintarPendientes();
   enviarPendientes();
 }
