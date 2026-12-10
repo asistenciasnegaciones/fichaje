@@ -73,10 +73,18 @@
   <section id="pantalla-principal" class="oculto">
     <div id="resultado"><div class="nombre"></div><div class="num"></div><div class="aviso"></div></div>
 
+    <div class="tarjeta oculto" id="tarjeta-persona">
+      <h2>¿Quién ficha con este móvil?</h2>
+      <p class="ayuda">Escribe tu nombre y revisa que está bien: quedará fijo en este móvil y apuntado en cada fichaje que hagas, en la columna «Fichado por» del Registro.</p>
+      <input id="persona" type="text" autocomplete="name" autocapitalize="words" placeholder="Ej.: José Antonio" maxlength="40">
+      <button class="btn" id="btn-persona">Guardar</button>
+    </div>
+
     <div class="tarjeta">
       <label for="grupo">Ensayo de</label>
       <select id="grupo"></select>
       <div id="info-hoy"></div>
+      <div id="info-persona" style="font-size:14px;color:var(--gris);margin-top:6px"></div>
       <button class="btn" id="btn-camara">📷 Empezar a fichar</button>
       <div id="lector"></div>
     </div>
@@ -189,7 +197,16 @@ function buscarCofrade(id) {
   return d.cofrades.find(c => String(c.id) === String(id)) || null;
 }
 
+function persona() { return L.get('persona', ''); }
+function pintarPersona() {
+  const p = persona();
+  $('tarjeta-persona').classList.toggle('oculto', !!p);
+  $('info-persona').innerHTML = p ? 'Ficha: <b></b>' : '';
+  if (p) $('info-persona').querySelector('b').textContent = p;
+}
+
 function fichar(id, manual) {
+  if (!persona()) { mostrar('error', 'Falta tu nombre', '', 'Escribe arriba quién ficha con este móvil y pulsa Guardar.'); pitido('mal'); return; }
   const grupo = $('grupo').value;
   if (!grupo) { mostrar('error', 'Elige el ensayo', 'Selecciona arriba el grupo antes de fichar', ''); pitido('mal'); return; }
   id = String(parseInt(id, 10));
@@ -204,7 +221,7 @@ function fichar(id, manual) {
   if (!cof) { mostrar('error', 'Nº ' + id + ' · NO FICHADO', 'No está en la lista de cofrades', 'Si es nuevo, dalo de alta en la hoja Cofrades y pulsa «Actualizar lista».'); pitido('mal'); return; }
   if (!cof.a) { mostrar('error', nombre + ' · NO FICHADO', 'Nº ' + id, 'Está de BAJA en la hoja Cofrades.'); pitido('mal'); return; }
   if (cof.g && cof.g.indexOf(grupo) < 0) { mostrar('error', nombre + ' · NO FICHADO', 'Nº ' + id, 'No está apuntado en ' + grupo + '. Si debe estarlo, márcalo en la hoja Cofrades y pulsa «Actualizar lista».'); pitido('mal'); return; }
-  const ahora = Date.now(), f = {u: uid(), id: id, t: ahora, g: grupo};
+  const ahora = Date.now(), f = {u: uid(), id: id, t: ahora, g: grupo, p: persona()};
   const cola = L.get('cola', []); cola.push(f); L.set('cola', cola);
   fichados[clave] = ahora; L.set(claveDia, fichados);
   const ult = L.get('ultimos', []); ult.unshift({u: f.u, n: nombre, id: id, t: ahora, g: grupo}); L.set('ultimos', ult.slice(0, 30));
@@ -335,8 +352,15 @@ $('btn-config').onclick = () => {
   });
 };
 
+$('btn-persona').onclick = () => {
+  const v = $('persona').value.trim().replace(/\s+/g, ' ');
+  if (v.length < 2) { mostrar('error', 'Escribe tu nombre', '', ''); return; }
+  if (!confirm('¿Guardar «' + v + '» como la persona que ficha con este móvil? Después no se podrá cambiar.')) return;
+  L.set('persona', v); pintarPersona(); mostrar('ok', 'Hola, ' + v, '', 'Tus fichajes quedarán a tu nombre');
+};
 $('btn-camara').onclick = async () => {
   if (leyendo) { await apagarCamara(); return; }
+  if (!persona()) { mostrar('error', 'Falta tu nombre', '', 'Escribe arriba quién ficha con este móvil y pulsa Guardar.'); return; }
   if (!$('grupo').value) { mostrar('error', 'Elige el ensayo', 'Selecciona el grupo antes de fichar', ''); return; }
   $('btn-camara').textContent = '⏹ Parar la cámara'; $('btn-camara').classList.add('parar');
   await encenderCamara('lector', alLeerFichaje);
@@ -354,8 +378,8 @@ $('btn-actualizar').onclick = () => descargarDatos(true);
 $('btn-reset').onclick = () => {
   const n = L.get('cola', []).length;
   if (n && !confirm('Hay ' + n + ' fichajes sin enviar. Si sigues, NO se borran: se enviarán cuando vuelvas a configurar. ¿Seguir?')) return;
-  if (!n && !confirm('¿Seguro que quieres volver a configurar la app?')) return;
-  L.set('cfg', null); apagarCamara(); irA('config');
+  if (!n && !confirm('¿Seguro que quieres volver a configurar la app? Se borrará también el nombre de quien ficha y habrá que escanear otra vez el QR de configuración.')) return;
+  L.set('cfg', null); L.set('persona', ''); apagarCamara(); irA('config');
 };
 
 window.addEventListener('online', () => { pintarRed(); enviarPendientes(); descargarDatos(false); });
@@ -363,7 +387,7 @@ window.addEventListener('offline', pintarRed);
 document.addEventListener('visibilitychange', () => { if (document.hidden && leyendo) apagarCamara(); });
 
 function iniciarPrincipal() {
-  irA('principal'); pintarGrupos(); pintarPendientes(); pintarUltimos(); pintarRed(); pintarPie();
+  irA('principal'); pintarPersona(); pintarGrupos(); pintarPendientes(); pintarUltimos(); pintarRed(); pintarPie();
   enviarPendientes();
   const d = L.get('datos', null);
   if (!d || Date.now() - d.actualizado > 30 * 60 * 1000) descargarDatos(false);
