@@ -222,7 +222,10 @@ function fichar(id, manual) {
   // Solo se ficha a quien está en la lista, activo y apuntado en ese grupo. Si no, NO se guarda (así no descuadra la hoja).
   if (!cof) { mostrar('error', 'Nº ' + id + ' · NO FICHADO', 'No está en la lista de cofrades', 'Si es nuevo, dalo de alta en la hoja Cofrades y pulsa «Actualizar lista».'); pitido('mal'); return; }
   if (!cof.a) { mostrar('error', nombre + ' · NO FICHADO', 'Nº ' + id, 'Está de BAJA en la hoja Cofrades.'); pitido('mal'); return; }
-  if (cof.g && cof.g.indexOf(grupo) < 0) { mostrar('error', nombre + ' · NO FICHADO', 'Nº ' + id, 'No está apuntado en ' + grupo + '. Si debe estarlo, márcalo en la hoja Cofrades y pulsa «Actualizar lista».'); pitido('mal'); return; }
+  // «Exaltación Unificada» = ensayo conjunto: vale cualquiera de las dos Exaltaciones
+  const UNIF = 'Exaltación Unificada', DE_UNIF = ['Exaltación Adultos', 'Exaltación Infantil'];
+  const enGrupo = grupo === UNIF ? (cof.g || []).some(x => DE_UNIF.indexOf(x) >= 0) : (cof.g || []).indexOf(grupo) >= 0;
+  if (!enGrupo) { mostrar('error', nombre + ' · NO FICHADO', 'Nº ' + id, 'No está apuntado en ' + (grupo === UNIF ? 'Exaltación Adultos ni en Exaltación Infantil' : grupo) + '. Si debe estarlo, márcalo en la hoja Cofrades y pulsa «Actualizar lista».'); pitido('mal'); return; }
   const ahora = Date.now(), f = {u: uid(), id: id, t: ahora, g: grupo, p: persona()};
   const cola = L.get('cola', []); cola.push(f); L.set('cola', cola);
   fichados[clave] = ahora; L.set(claveDia, fichados);
